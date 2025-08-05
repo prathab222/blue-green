@@ -60,12 +60,12 @@ jobs:
 
     - name: Create SSH tunnel to Kubernetes API
       run: |
-           ssh -o StrictHostKeyChecking=no -N -L 6443:172.32.110.184:6443 ubuntu@18.117.172.35 &
+           ssh -o StrictHostKeyChecking=no -N -L localhost:6443:172.32.110.184:6443 ubuntu@18.117.172.35 &
            sleep 5
 
     - name: Authenticate with Kubernetes
       run: |
-           kubectl config set-cluster kubernetes --server=https://172.32.110.184:6443
+           kubectl config set-cluster kubernetes --server=https://localhost:6443
            kubectl config set-credentials github-actions --token=${{ secrets.K8S_CLUSTER_TOKEN }}
            kubectl config set-context private-context --cluster=kubernetes --user=github-actions
            kubectl config use-context private-context
