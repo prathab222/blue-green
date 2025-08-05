@@ -1,0 +1,84 @@
+name: CI/CD Pipeline with Blue-Green
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  APP_NAME: my-app
+  KUBE_NAMESPACE: default
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v2
+      
+    - name: Login to Docker Hub
+      uses: docker/login-action@v1
+      with:
+        username: ${{ secrets.DOCKER_HUB_USERNAME }}
+        password: ${{ secrets.DOCKER_HUB_TOKEN }}
+        
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v2
+      with:
+        context: .
+        push: true
+        tags: prathaban1994/my_app:${{ github.sha }}
+        
+    - name: Run tests
+      run: |
+        # Add your test commands here
+        echo "Running tests..."
+
+  deploy:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Get current active environment
+      id: active-env
+      run: |
+        # Query ArgoCD to find which environment is active (blue or green)
+        # This assumes you have kubectl configured with access to your cluster
+        CURRENT_ENV=$(kubectl get svc app-service -o jsonpath='{.spec.selector.environment}')
+        echo "current_env=$CURRENT_ENV" >> $GITHUB_OUTPUT
+        
+    - name: Determine target environment
+      id: target-env
+      run: |
+        if [ "${{ steps.active-env.outputs.current_env }}" == "blue" ]; then
+          echo "target_env=green" >> $GITHUB_OUTPUT
+        else
+          echo "target_env=blue" >> $GITHUB_OUTPUT
+        fi
+        
+    - name: Update ArgoCD to deploy to target environment
+      run: |
+        # Update the ArgoCD application to point to the target environment
+        kubectl patch application my-app -n argocd --type merge \
+          --patch '{"spec": {"source": {"path": "k8s/'${{ steps.target-env.outputs.target_env }}'"}}}'
+          
+    - name: Wait for deployment to complete
+      run: |
+        # Wait for the new deployment to be healthy
+        kubectl rollout status deployment/${{ steps.target-env.outputs.target_env }}-app -n ${{ env.KUBE_NAMESPACE }} --timeout=300s
+        
+    - name: Switch traffic to new environment
+      run: |
+        # Update the service to point to the new environment
+        kubectl patch service app-service -n ${{ env.KUBE_NAMESPACE }} --type merge \
+          --patch '{"spec": {"selector": {"environment": "'${{ steps.target-env.outputs.target_env }}'"}}}'
+          
+    - name: Notify deployment status
+      run: |
+        echo "Successfully deployed to ${{ steps.target-env.outputs.target_env }} environment"
