@@ -1,5 +1,5 @@
 environment: blue
 replicaCount: 3
 image:
-  repository: ghcr.io/your-org/your-app
+  repository: prathaban1994/my_app
   tag: latest

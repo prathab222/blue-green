@@ -38,6 +38,19 @@ jobs:
       run: |
         # Add your test commands here
         echo "Running tests..."
+        
+    - name: Configure kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'v1.32.3' # Use your cluster version
+    
+    - name: Authenticate with Kubernetes
+      run: |
+           echo "${{ secrets.K8S_CLUSTER_TOKEN }}" > k8s_token
+           kubectl config set-credentials github-actions --token=$(cat k8s_token)
+           kubectl config set-cluster my-cluster --server=https://172.32.110.184:6443
+           kubectl config set-context my-context --cluster=kubernetes --user=github-actions
+           kubectl config use-context my-context
 
   deploy:
     needs: build-test
