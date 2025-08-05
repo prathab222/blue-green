@@ -39,6 +39,15 @@ jobs:
         # Add your test commands here
         echo "Running tests..."
 
+  deploy:
+    needs: build-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  
+    
+    steps:
+    - uses: actions/checkout@v3
+
     - name: Configure kubectl
       uses: azure/setup-kubectl@v3
       with:
@@ -60,12 +69,6 @@ jobs:
            kubectl config set-credentials github-actions --token=${{ secrets.K8S_CLUSTER_TOKEN }}
            kubectl config set-context private-context --cluster=kubernetes --user=github-actions
            kubectl config use-context private-context
-
-  deploy:
-    needs: build-test
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v3
     
     - name: Get current active environment
       id: active-env
