@@ -38,19 +38,28 @@ jobs:
       run: |
         # Add your test commands here
         echo "Running tests..."
-        
+
     - name: Configure kubectl
       uses: azure/setup-kubectl@v3
       with:
         version: 'v1.32.3' # Use your cluster version
     
+    - name: Set up SSH tunnel
+      uses: webfactory/ssh-agent@v0.7.0
+      with:
+        ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+    - name: Create SSH tunnel to Kubernetes API
+      run: |
+           ssh -o StrictHostKeyChecking=no -N -L 6443:172.32.110.184:6443 ubuntu@18.117.172.35 &
+           sleep 5
+
     - name: Authenticate with Kubernetes
       run: |
-           echo "${{ secrets.K8S_CLUSTER_TOKEN }}" > k8s_token
-           kubectl config set-credentials github-actions --token=$(cat k8s_token)
-           kubectl config set-cluster my-cluster --server=https://172.32.110.184:6443
-           kubectl config set-context my-context --cluster=kubernetes --user=github-actions
-           kubectl config use-context my-context
+           kubectl config set-cluster kubernetes --server=https://127.0.0.1:6443
+           kubectl config set-credentials github-actions --token=${{ secrets.K8S_CLUSTER_TOKEN }}
+           kubectl config set-context private-context --cluster=kubernetes --user=github-actions
+           kubectl config use-context private-context
 
   deploy:
     needs: build-test
