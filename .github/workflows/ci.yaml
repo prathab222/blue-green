@@ -65,7 +65,7 @@ jobs:
 
     - name: Authenticate with Kubernetes
       run: |
-           kubectl config set-cluster kubernetes --server=https://127.0.0.1:6443
+           kubectl config set-cluster kubernetes --server=https://172.32.110.184:6443
            kubectl config set-credentials github-actions --token=${{ secrets.K8S_CLUSTER_TOKEN }}
            kubectl config set-context private-context --cluster=kubernetes --user=github-actions
            kubectl config use-context private-context
